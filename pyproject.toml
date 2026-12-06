@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "q3dpress"
+version = "0.1.0"
+description = "Q3DPress: Query-Aware Visual Compression for Efficient 3D-VLMs (AAAI 2027)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Mu Qiao" },
+  { name = "Jie Yin" },
+  { name = "Yunzhi Zhuge" },
+  { name = "Lu Zhang" },
+  { name = "Huchuan Lu" },
+]
+keywords = ["3D-VLM", "visual token compression", "multimodal", "3D scene understanding"]
+
+[tool.setuptools.packages.find]
+include = ["q3dpress*"]

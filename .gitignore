@@ -1,0 +1,37 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Evaluation outputs, caches, and generated runtimes
+predictions/
+outputs/
+results/
+logs/
+*.jsonl
+*.pt
+*.pth
+*.bin
+*.safetensors
+q3dpress-runtime/
+Video-3D-LLM/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
