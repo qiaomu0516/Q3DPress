@@ -52,8 +52,7 @@ Multi-view 3D vision-language models (3D-VLMs) represent scenes with long visual
 
 - **[AAAI 2027]** **Q3DPress** has been accepted to **AAAI 2027**!
 - [x] Core `q3dpress` compression module (`QGS` + `AGF` + `SRP`) and `Video-3D-LLM` decoder integration
-- [x] Cached single-GPU evaluation & native scoring scripts for **ScanQA** and **Scan2Cap**
-- [ ] Full-split verification numbers for the refactored release runner
+- [x] Pure online per-question RGB-D inference & native full-split scoring for **ScanQA** and **Scan2Cap**
 - [ ] Evaluation scripts for `ScanRefer`, `Multi3DRefer`, `SQA3D`, and `VLM-3R`
 
 ---
@@ -63,11 +62,12 @@ Multi-view 3D vision-language models (3D-VLMs) represent scenes with long visual
 | Path | Description |
 | --- | --- |
 | `q3dpress/pruner.py` | Core Q3DPress pruner: QGS counterfactual scoring, AGF attention-weighted fusion with norm preservation, and vectorized Stage-II SRP. |
+| `q3dpress/scene_inputs.py` | Online Uniform32 RGB-D frame sampling, 3D world-coordinate construction, and 384×384 center-crop preprocessing. |
 | `backends/video3d/llava/model/llava_arch.py` | Aligns 3D world coordinates and `0.10 m` voxel IDs with visual patches while keeping structural separator tokens intact. |
 | `backends/video3d/llava/model/language_model/` | Integrates Q3DPress into the Qwen2 decoder (`llava_qwen.py`, `modeling_qwen2.py`) with projected-QKV reuse and source-exact KV caching. |
 | `backends/video3d/llava/model/multimodal_encoder/` | Memory-efficient SigLIP vision tower (`siglip_encoder.py`) for 384 px / 27×27 patch checkpoints. |
-| `scripts/prepare_backbone.py` | Exports the pinned upstream `Video-3D-LLM` Git revision and applies Q3DPress overrides into a clean runtime directory. |
-| `prepare_cache.py`, `evaluate.py`, `score.py` | Uniform32 RGB-D preprocessing cache builder, greedy inference runner, and full-split native metric scorer. |
+| `scripts/prepare_backbone.py` | Exports the pinned upstream `Video-3D-LLM` Git revision and installs Q3DPress overrides into a clean runtime directory. |
+| `evaluate.py`, `score.py` | Per-question RGB-D inference runner and full-split native benchmark scorer. |
 | `licenses/Video-3D-LLM-LICENSE` | Upstream Apache-2.0 license notice for Video-3D-LLM components. |
 
 ---
@@ -88,7 +88,7 @@ pip install -e . --no-deps --no-build-isolation
 
 ### 2. Prepare the Video-3D-LLM Runtime
 
-Instead of vendoring the full upstream repository, `scripts/prepare_backbone.py` exports the pinned commit (`3ff70e8885a9c1de10dc719858a3fa63977ce9e3`) of [LaVi-Lab/Video-3D-LLM](https://github.com/LaVi-Lab/Video-3D-LLM) and installs the Q3DPress overrides into a clean runtime folder:
+Instead of vendoring the full upstream repository, `scripts/prepare_backbone.py` exports the pinned commit (`3ff70e8885a9c1de10dc719858a3fa63977ce9e3`) of [LaVi-Lab/Video-3D-LLM](https://github.com/LaVi-Lab/Video-3D-LLM) and applies the Q3DPress overrides into a clean runtime folder:
 
 ```bash
 git clone https://github.com/LaVi-Lab/Video-3D-LLM.git ../Video-3D-LLM
@@ -97,50 +97,35 @@ python scripts/prepare_backbone.py \
   --runtime ../q3dpress-runtime
 ```
 
-> Use `--overwrite` if you want to regenerate an existing `../q3dpress-runtime` directory.
+> Pass `--overwrite` to regenerate an existing `../q3dpress-runtime` directory.
 
 ### 3. Checkpoints and Data
 
-Prepare the ScanNet RGB-D frames, EmbodiedScan annotations, and processed validation JSONs (`scanqa_val_llava_style.json`, `scan2cap_val_llava_style.json`) following the [Video-3D-LLM](https://github.com/LaVi-Lab/Video-3D-LLM) data guide.
+1. **Data**: Prepare ScanNet posed RGB-D frames, EmbodiedScan split metadata, box JSONs under `metadata/`, and processed benchmark files (`processed/scanqa_val_llava_style.json`, `processed/scan2cap_val_llava_style.json`) following the [Video-3D-LLM preprocessing guide](https://github.com/LaVi-Lab/Video-3D-LLM/blob/3ff70e8885a9c1de10dc719858a3fa63977ce9e3/scripts/3d/preprocessing/README.md).
+2. **Backbone checkpoint**: Download the Uniform-32 checkpoint from HuggingFace:
+   - [zd11024/Video3D-LLM-LLaVA-Qwen-Uniform-32](https://huggingface.co/zd11024/Video3D-LLM-LLaVA-Qwen-Uniform-32)
+3. **Vision tower**: By default, `evaluate.py` loads the SigLIP vision tower specified in the backbone config (`google/siglip-so400m-patch14-384`). For offline environments, pass a local SigLIP directory via `--vision-tower`.
 
-Download the required checkpoints (replace the paths below with your local directories or HuggingFace Hub repo IDs):
-- **Backbone (`--model`)**: Uniform-32 `Video-3D-LLM` Qwen checkpoint (e.g., `Video3D-LLM-LLaVA-Qwen-Uniform-32`).
-- **Vision tower (`--vision-tower`)**: 384 px, 27-layer SigLIP checkpoint (`google/siglip-so400m-patch14-384` — ensure its `vision_config` matches the 27-layer, 384×384 / patch-14 checkpoint expected by `siglip_encoder.py`).
+### 4. Evaluate and Score at 10% Token Retention
 
-### 4. Build Uniform32 Scene Caches (First Run Only)
-
-Build the read-only scene cache keyed by scene ID, uniform 32-frame sampling, 384×384 center crop, and explicit 3D coordinates:
+For each valid question, `evaluate.py` samples 32 frames, builds 3D world coordinates and 384×384 center crops online, and runs SigLIP, visual projection, Q3DPress, and greedy generation end-to-end:
 
 ```bash
+set -e
 backbone_dir="$(cd ../Video-3D-LLM && pwd)"
 runtime_dir="$(cd ../q3dpress-runtime && pwd)"
 data_dir="$backbone_dir/data"
-scene_cache="$backbone_dir/results/preprocess_cache/default"
-
-for task in scanqa scan2cap; do
-  python prepare_cache.py \
-    --runtime "$runtime_dir" \
-    --data "$data_dir" \
-    --questions "$data_dir/processed/${task}_val_llava_style.json" \
-    --cache "$scene_cache"
-done
-```
-
-### 5. Evaluate and Score at 10% Token Retention
-
-```bash
+model_dir="$data_dir/Video3D-LLM-LLaVA-Qwen-Uniform-32"
 mkdir -p predictions
 
-set -e
 for task in scanqa scan2cap; do
   annotations="$data_dir/processed/${task}_val_llava_style.json"
 
   CUDA_VISIBLE_DEVICES=0 python evaluate.py \
     --task "$task" \
     --runtime "$runtime_dir" \
-    --model "/path/to/Video3D-LLM-LLaVA-Qwen-Uniform-32" \
-    --vision-tower "/path/to/siglip-so400m-patch14-384" \
-    --cache "$scene_cache" \
+    --model "$model_dir" \
+    --data "$data_dir" \
     --questions "$annotations" \
     --keep 0.10 \
     --output "predictions/${task}.jsonl"
@@ -158,6 +143,7 @@ done
 **Useful CLI options:**
 - `--limit 16`: Run a quick smoke test on the first 16 questions.
 - `--keep 0.05` / `--keep 0.025`: Evaluate under 5% (`314` tokens) or 2.5% (`157` tokens) budgets.
+- `--vision-tower /path/to/siglip`: Override the vision tower checkpoint for offline execution.
 - `--layer`, `--intermediate-keep`, `--voxel-size`, `--merge-alpha`, `--spatial-sigma`: Override Q3DPress hyperparameters for ablations.
 - `--overwrite`: Allow overwriting an existing prediction JSONL file.
 - `Q3DPRESS_DEBUG_PATH=debug.jsonl`: Optionally dump per-sample compression diagnostics.
@@ -177,10 +163,10 @@ Reported paper results on **Video-3D-LLM** (`6,272` uncompressed visual tokens, 
 
 ### Evaluation Contract
 
-- **Token flow (`keep = 0.10`)**: `6,272` visual content tokens → Stage I (`0.10 m` voxels, `1,568` groups, `merge_alpha = 1.0`) → Stage II (`spatial_sigma = 0.4 m`, `627` retained tokens) after decoder layer `2` (zero-based). All `448` structural separators are kept.
+- **Token flow (`keep = 0.10`)**: `6,272` visual content tokens → Stage I (`0.10 m` voxels, `1,568` groups, `merge_alpha = 1.0`) → Stage II (`spatial_sigma = 0.4 m`, `627` retained tokens) after decoder layer `2` (zero-based). All `448` structural separators are preserved.
 - **ScanQA validation**: `4,675` questions scored with Video-3D-LLM's CIDEr (×100) and exact-match (EM).
 - **Scan2Cap validation**: `2,068` entries (including `373` missing proposals receiving the upstream empty prediction) scored with corpus BLEU-4 (×100) and CIDEr (×100).
-- **Per-sample caching note**: `evaluate.py` reuses visual encoder/projector outputs across questions sharing the same video, while recomputing query-conditioned group scores, anchors, fusion, pruning, and greedy decoding for every question.
+- **Per-question execution**: Every question runs online RGB-D preprocessing, SigLIP encoding, visual projection, query-conditioned group scoring/fusion/pruning, and greedy decoding in annotation order (no cross-question feature caching).
 
 ---
 

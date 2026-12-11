@@ -14,5 +14,11 @@
 """Q3DPress: Query-Aware Visual Compression for Efficient 3D-VLMs."""
 
 from .pruner import Q3DPressPruner, spatial_higher_cf_select_optimized
+from .scene_inputs import make_video_processor, preprocess_scene
 
-__all__ = ["Q3DPressPruner", "spatial_higher_cf_select_optimized"]
+__all__ = [
+    "Q3DPressPruner",
+    "spatial_higher_cf_select_optimized",
+    "make_video_processor",
+    "preprocess_scene",
+]

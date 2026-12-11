@@ -13,8 +13,8 @@
 #    limitations under the License.
 #
 #    Modified by the Q3DPress authors (2026) based on Video-3D-LLM to align 3D
-#    world coordinates and voxel group IDs with visual tokens and support cached
-#    visual projections.
+#    world coordinates and voxel group IDs with visual tokens while keeping
+#    structural tokens separate.
 
 
 from abc import ABC, abstractmethod
@@ -295,23 +295,7 @@ class LlavaMetaForCausalLM(ABC):
                     min_xyz = box[:3] - box[3:] / 2
                     max_xyz = box[:3] + box[3:] / 2
                     
-                    if world_coords.ndim == 4 and world_coords.shape[1:3] == (14, 14):
-                        # Patch-level coordinate cache fallback (14x14 grid): keep
-                        # object-proposal pooling working when dense pixel coordinates
-                        # are not stored in the cache.
-                        patch_mask = torch.all((min_xyz <= world_coords) & (world_coords <= max_xyz), dim=-1)
-                        if "patch27" in self.config.object_feature_type:
-                            cur_object_patch = patch_mask
-                        elif "patch14" in self.config.object_feature_type:
-                            cur_object_patch = torch.nn.functional.interpolate(
-                                patch_mask.float().unsqueeze(1), size=(27, 27), mode="nearest"
-                            ).squeeze(1).bool()
-                        else:
-                            raise NotImplementedError
-                        if profile_stats is not None:
-                            profile_stats["encoder_object_proposals_patchcoord_fallback"] = 1.0
-                        object_patch.append(cur_object_patch)
-                    elif "patch27" in self.config.object_feature_type:
+                    if "patch27" in self.config.object_feature_type:
                         world_coords_new = world_coords[:, :378, :378, :].reshape(-1, 14, 27, 14, 27, 3).transpose(2, 3).flatten(3, 4)  # [32, 14, 14, 27*27, 3]
                         cur_object_patch = torch.all((min_xyz <= world_coords_new) & (world_coords_new <= max_xyz), dim=-1)     # [32, 14, 14, 27*27]
                         cur_object_patch = cur_object_patch.sum(dim=3) >= int(27 * 27 * 0.25)

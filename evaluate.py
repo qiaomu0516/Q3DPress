@@ -11,11 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Run cached, single-GPU validation on ScanQA or Scan2Cap with Q3DPress."""
+"""Run single-GPU validation on ScanQA or Scan2Cap from prepared RGB-D data."""
 
 import argparse
-from collections import defaultdict
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -24,19 +22,10 @@ from typing import Optional
 import torch
 
 REPO_ROOT = Path(__file__).resolve().parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-
-def cache_path(directory: Path, scene: str) -> Path:
-    settings = dict(
-        video_id=scene,
-        frame_sampling_strategy="uniform",
-        force_sample=True,
-        frames_upbound=32,
-        strategy="center_crop",
-        crop_size={"width": 384, "height": 384},
-    )
-    digest = hashlib.sha1(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:16]
-    return directory / (scene.replace("/", "__") + "__" + digest + ".pt")
+from q3dpress.scene_inputs import make_video_processor, preprocess_scene  # noqa: E402
 
 
 def resolve_pretrained_ref(value: str) -> str:
@@ -58,7 +47,7 @@ def resolve_model_name(model_ref: str, explicit_name: Optional[str]) -> str:
     return "llava_qwen"
 
 
-def encode_prompt(text, tokenizer, image_token, device):
+def encode_prompt(text, tokenizer, image_token, device="cuda"):
     start, end = tokenizer.additional_special_tokens_ids
     newline = tokenizer("\n").input_ids
     ids = [start] + tokenizer("system").input_ids + newline
@@ -72,30 +61,23 @@ def encode_prompt(text, tokenizer, image_token, device):
     return torch.tensor([ids], dtype=torch.long, device=device)
 
 
-def read_scene(cache: Path, model):
-    payload = torch.load(cache, map_location="cpu")
+def model_inputs(payload, model, scene: str):
     images = payload["images"]
     coords = payload["world_coords"]
     if tuple(images.shape) != (32, 3, 384, 384) or tuple(coords.shape) != (32, 384, 384, 3):
-        raise ValueError(f"Incompatible Uniform32 tensors in {cache}")
+        raise ValueError(f"Incompatible Uniform32 tensors for {scene}")
     frames = images.to(device=model.device, dtype=torch.float16)
     video = {
         "world_coords": coords.unsqueeze(0).to(device=model.device, dtype=torch.float16),
         "objects": payload["objects"].unsqueeze(0).to(device=model.device, dtype=torch.float16),
     }
-    # SigLIP and the visual projector only see RGB frames. Query-conditioned
-    # selection, fusion, pruning and text generation still run for each sample.
-    video["projected_features"] = model.encode_images(frames)
     return frames.unsqueeze(0), video
 
 
 def run(args):
     runtime_str = str(args.runtime.resolve())
-    repo_str = str(REPO_ROOT)
     if runtime_str not in sys.path:
         sys.path.insert(0, runtime_str)
-    if repo_str not in sys.path:
-        sys.path.insert(0, repo_str)
 
     from llava.constants import IMAGE_TOKEN_INDEX
     from llava.model.builder import load_pretrained_model
@@ -106,31 +88,17 @@ def run(args):
     rows = json.loads(args.questions.read_text(encoding="utf-8"))
     if args.limit is not None:
         rows = rows[: args.limit]
-    by_scene = defaultdict(list)
-    for row in rows:
-        by_scene[row["video"]].append(row)
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Duplicate question IDs")
-    pending_paths = [
-        cache_path(args.cache, scene)
-        for scene in by_scene
-        if any(args.task == "scanqa" or row["box_input"] is not None for row in by_scene[scene])
-    ]
-    missing = [p for p in pending_paths if not p.is_file()]
-    if missing:
-        raise FileNotFoundError(
-            f"Missing {len(missing)} Uniform32 cache files, starting with {missing[0]}"
-        )
 
+    processor = make_video_processor(args.data)
     model_ref = resolve_pretrained_ref(args.model)
-    vision_tower_ref = resolve_pretrained_ref(args.vision_tower)
     model_name = resolve_model_name(model_ref, args.model_name)
 
     config = dict(
         tie_word_embeddings=False,
         use_cache=True,
         vocab_size=151649,
-        mm_vision_tower=vision_tower_ref,
         mm_video_encode_mode="batched",
         mm_pruner_inner_groupcf_enable=True,
         mm_pruner_inner_groupcf_mode="q3dpress",
@@ -143,8 +111,11 @@ def run(args):
         mm_pruner_inner_groupcf_separator_mode="all",
         mm_pruner_inner_cache_mode="source_exact",
     )
+    if args.vision_tower is not None:
+        config["mm_vision_tower"] = resolve_pretrained_ref(args.vision_tower)
+
     disable_torch_init()
-    tokenizer, model, _, _ = load_pretrained_model(
+    tokenizer, model, image_processor, _ = load_pretrained_model(
         model_ref, None, model_name, overwrite_config=config
     )
     model.eval()
@@ -153,7 +124,8 @@ def run(args):
     predict(
         args,
         rows,
-        by_scene,
+        processor,
+        image_processor,
         tokenizer,
         model,
         IMAGE_TOKEN_INDEX,
@@ -162,7 +134,7 @@ def run(args):
 
 
 @torch.inference_mode()
-def predict(args, rows, by_scene, tokenizer, model, image_token, stop):
+def predict(args, rows, processor, image_processor, tokenizer, model, image_token, stop):
     target = max(1, min(6272, round(6272 * args.keep)))
     expected_intermediate = max(
         target, min(6272, round(6272 * args.intermediate_keep))
@@ -172,77 +144,75 @@ def predict(args, rows, by_scene, tokenizer, model, image_token, stop):
     args.output.parent.mkdir(parents=True, exist_ok=True)
     mode = "w" if args.overwrite else "x"
     total = 0
-    with args.output.open(mode, encoding="utf-8") as stream:
-        for scene, questions in by_scene.items():
-            frames = video = None
-            for row in questions:
-                prediction = ""
-                counts = None
-                box = row.get("box_input") if args.task == "scan2cap" else None
-                if args.task == "scanqa" or box is not None:
-                    if frames is None:
-                        frames, video = read_scene(cache_path(args.cache, scene), model)
-                    video["box_input"] = torch.tensor(
-                        [box[:3]] if box is not None else [],
-                        device=model.device,
-                        dtype=torch.float16,
-                    )
-                    ids = encode_prompt(
-                        row["conversations"][0]["value"],
-                        tokenizer,
-                        image_token,
-                        device=model.device,
-                    )
-                    generated = model.generate(
-                        ids,
-                        images=frames,
-                        modalities="video",
-                        do_sample=False,
-                        temperature=0.0,
-                        top_p=None,
-                        num_beams=1,
-                        max_new_tokens=512,
-                        use_cache=True,
-                        video_dict=video,
-                        scene_id=scene,
-                    )
-                    prediction = tokenizer.batch_decode(
-                        generated, skip_special_tokens=True
-                    )[0].strip()
-                    if stop and prediction.endswith(stop):
-                        prediction = prediction[: -len(stop)].strip()
-                    counts = [
-                        int(getattr(model.config, "_mm_pruner_inner_groupcf_last_" + k))
-                        for k in [
-                            "input_patch_tokens",
-                            "intermediate_patch_tokens",
-                            "output_patch_tokens",
-                            "input_separator_tokens",
-                            "output_separator_tokens",
-                        ]
-                    ]
-                    if counts != expected_counts:
-                        raise RuntimeError(
-                            f"Unexpected compression counts for {row['id']}: "
-                            f"{counts} (expected {expected_counts})"
-                        )
-                stream.write(
-                    json.dumps(
-                        dict(
-                            sample_id=row["id"],
-                            scene=scene,
-                            pred_response=prediction,
-                            token_counts=counts,
-                        ),
-                        ensure_ascii=False,
-                    )
-                    + "\n"
+    with args.output.open(mode, encoding="utf-8", buffering=1) as stream:
+        for total, row in enumerate(rows, start=1):
+            scene = row["video"]
+            prediction = ""
+            counts = None
+            box = row.get("box_input") if args.task == "scan2cap" else None
+            if args.task == "scanqa" or box is not None:
+                payload = preprocess_scene(processor, image_processor, scene)
+                frames, video = model_inputs(payload, model, scene)
+                del payload
+                video["box_input"] = torch.tensor(
+                    [box[:3]] if box is not None else [],
+                    device=model.device,
+                    dtype=torch.float16,
                 )
-                total += 1
-                if total % 25 == 0:
-                    stream.flush()
-                    print(f"{args.task} {total}/{len(rows)}", flush=True)
-            stream.flush()
+                ids = encode_prompt(
+                    row["conversations"][0]["value"],
+                    tokenizer,
+                    image_token,
+                    device=model.device,
+                )
+                generated = model.generate(
+                    ids,
+                    images=frames,
+                    modalities="video",
+                    do_sample=False,
+                    temperature=0.0,
+                    top_p=None,
+                    num_beams=1,
+                    max_new_tokens=512,
+                    use_cache=True,
+                    video_dict=video,
+                    scene_id=scene,
+                )
+                prediction = tokenizer.batch_decode(
+                    generated, skip_special_tokens=True
+                )[0].strip()
+                if stop and prediction.endswith(stop):
+                    prediction = prediction[: -len(stop)].strip()
+                counts = [
+                    int(getattr(model.config, "_mm_pruner_inner_groupcf_last_" + k))
+                    for k in [
+                        "input_patch_tokens",
+                        "intermediate_patch_tokens",
+                        "output_patch_tokens",
+                        "input_separator_tokens",
+                        "output_separator_tokens",
+                    ]
+                ]
+                if counts != expected_counts:
+                    raise RuntimeError(
+                        f"Unexpected compression counts for {row['id']}: "
+                        f"{counts} (expected {expected_counts})"
+                    )
+                del frames, video
+            stream.write(
+                json.dumps(
+                    dict(
+                        sample_id=row["id"],
+                        scene=scene,
+                        pred_response=prediction,
+                        token_counts=counts,
+                    ),
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            if total % 25 == 0:
+                print(f"{args.task} {total}/{len(rows)}", flush=True)
     print(f"Completed {total} {args.task} predictions.", flush=True)
 
 
@@ -254,7 +224,7 @@ if __name__ == "__main__":
         "--model",
         type=str,
         required=True,
-        help="Local checkpoint directory or HuggingFace Hub repo ID.",
+        help="Local Uniform32 checkpoint directory or HuggingFace Hub repo ID.",
     )
     parser.add_argument(
         "--model-name",
@@ -265,10 +235,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--vision-tower",
         type=str,
-        required=True,
-        help="Local SigLIP directory or HuggingFace Hub repo ID.",
+        default=None,
+        help="Optional local SigLIP checkpoint or HF repo override (default: backbone config).",
     )
-    parser.add_argument("--cache", type=Path, required=True)
+    parser.add_argument(
+        "--data",
+        type=Path,
+        default=Path("data"),
+        help="Video-3D-LLM data root for per-question RGB-D inference (default: ./data).",
+    )
     parser.add_argument("--questions", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--keep", type=float, default=0.10)
