@@ -1,0 +1,62 @@
+WEBVTT
+
+00:00:00.550 --> 00:00:04.395
+One room. Two questions. Which parts of the room should a model keep?
+
+00:00:04.715 --> 00:00:08.144
+Thirty-two views give it over six thousand visual tokens.
+
+00:00:10.480 --> 00:00:13.481
+How many empty Coke bottles are behind the black desk chair?
+
+00:00:13.801 --> 00:00:21.165
+With just 157 tokens, DTC predicts two. Q3DPress answers one, matching the reference.
+
+00:00:22.480 --> 00:00:27.419
+Now ask about the couch in the corner. The room and token budget stay exactly the same.
+
+00:00:27.739 --> 00:00:32.164
+DTC says brown. Q3DPress says black. The reference is black.
+
+00:00:33.480 --> 00:00:38.720
+Both clocks start after visual encoding. Q3DPress delivers the first token while the dense model is still working.
+
+00:00:39.040 --> 00:00:43.166
+At this budget, the language-model side is 4.86× faster to the first token.
+
+00:00:44.480 --> 00:00:50.726
+How does the question change the selection? Observations that fall in the same ten-centimeter voxel form a group.
+
+00:00:51.046 --> 00:00:57.163
+A closed-form score estimates how removing that group would change attention at this layer, from a single forward pass.
+
+00:00:58.480 --> 00:01:03.773
+At a ten percent budget, the first stage can select up to 1,568 groups.
+
+00:01:04.093 --> 00:01:10.148
+Complementary views are fused into one token per group. Its position comes from an observed anchor.
+
+00:01:11.480 --> 00:01:17.686
+Nearby groups with similar features can repeat the same evidence. A more necessary group can suppress a weaker one.
+
+00:01:18.006 --> 00:01:22.156
+Suppression fades with distance, helping keep similar chairs at different locations.
+
+00:01:23.480 --> 00:01:28.803
+On V L M three R, we timed compression at five percent retention on one A one hundred GPU.
+
+00:01:29.123 --> 00:01:34.176
+Compression takes about twenty-two milliseconds per query. Group selection accounts for seventy-seven percent.
+
+00:01:35.480 --> 00:01:40.695
+At ten percent, 627 visual tokens remain. Structural tokens stay intact.
+
+00:01:41.015 --> 00:01:47.174
+Across the two backbones, average per-metric retention is 95.4 and 89.5 percent.
+
+00:01:48.480 --> 00:01:54.751
+After visual encoding, first-token latency drops from about 681 to 158 milliseconds.
+
+00:01:55.071 --> 00:01:58.738
+That is a 4.32× speedup on the language-model side.
+

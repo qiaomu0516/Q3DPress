@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Q3DPress compresses multi-view visual tokens into query-aware physical evidence for efficient 3D vision-language models. Explore matched-budget scene comparisons and quantitative results.">
+<title>Q3DPress — From Tokens to Physical Evidence</title>
+<link rel="stylesheet" href="style.css?v=20261211">
+<script src="cases.js?v=ca39b61fb419" defer></script>
+<script src="query-demo/queries.js" defer></script>
+<script src="page.js?v=25177f5a0ce5" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap navinner">
+    <a class="brand" href="#top"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Q3DPress</a>
+    <nav aria-label="Sections">
+      <a href="#abstract">Abstract</a><a href="#evidence">Evidence</a><a href="#method">Method</a><a href="#results">Results</a><a href="#scenes">Scenes</a>
+    </nav>
+    <!-- Once arXiv is live, you can switch this CTA back to the arXiv link if desired. -->
+    <a class="nav-cta" href="https://github.com/qiaomu0516/Q3DPress" target="_blank" rel="noopener noreferrer">Code <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top" aria-labelledby="paper-title">
+  <div class="wrap hero-inner">
+    <p class="venue"><span class="venue-dot" aria-hidden="true"></span>AAAI 2027</p>
+    <p class="hero-name">Q3D<span>Press</span></p>
+    <h1 id="paper-title">From Tokens to Physical Evidence<span>Query-Aware Visual Compression for Efficient 3D-VLMs</span></h1>
+
+    <div class="byline">
+      <p class="authors"><span>Mu Qiao<sup>*</sup></span><span>Jie Yin<sup>*</sup></span><span>Yunzhi Zhuge<sup>†</sup></span><span>Lu Zhang</span><span>Huchuan Lu</span></p>
+      <p class="affiliation">Dalian University of Technology</p>
+      <p class="notes"><span><sup>*</sup> Equal contribution</span><span><sup>†</sup> Corresponding author</span></p>
+      <!-- Corresponding author email: add a mailto link here when confirmed. -->
+    </div>
+
+    <div class="links">
+      <!-- Once arXiv is live, replace this span with:
+      <a class="btn btn-dark" href="https://arxiv.org/abs/XXXX.XXXXX" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Paper (arXiv)
+      </a> -->
+      <span class="btn btn-ghost" aria-disabled="true" title="arXiv preprint coming soon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Paper <small>arXiv coming soon</small>
+      </span>
+      <a class="btn btn-dark" href="https://github.com/qiaomu0516/Q3DPress" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Code</a>
+    </div>
+
+    <figure class="film" id="film" aria-labelledby="film-title">
+      <div class="film-screen">
+        <video id="research-film" width="1920" height="1080" controls playsinline preload="none" poster="assets/film/poster.webp?v=952b6acf4fa1" aria-label="Q3DPress research film: one room, two questions" aria-describedby="film-caption">
+          <source src="assets/film/Q3DPress.mp4?v=53f159d5e35d" type="video/mp4">
+          <track kind="captions" label="English" srclang="en" src="assets/film/Q3DPress.en.vtt?v=e4999f0bd72c">
+          <track kind="subtitles" label="简体中文" srclang="zh" src="assets/film/Q3DPress.zh.vtt?v=b598bce07d3d">
+          <a href="assets/film/Q3DPress.mp4?v=53f159d5e35d">Download the two-minute film</a>
+        </video>
+        <button type="button" id="film-start" aria-label="Play the two-minute Q3DPress film" hidden><span class="play-icon" aria-hidden="true"></span><span>Play film <small>02:00</small></span></button>
+      </div>
+      <figcaption id="film-caption">
+        <span id="film-title"><b>Research film</b> · One room, two questions · English narration with EN / 中文 captions</span>
+        <a class="film-download" href="assets/film/Q3DPress.mp4?v=53f159d5e35d" download="Q3DPress.mp4">Download MP4 ↓</a>
+      </figcaption>
+    </figure>
+    <script type="application/json" id="offline-film-cues">[[0.55, 4.395, "One room. Two questions. Which parts of the room should a model keep?", "同一间房，两道问题。模型应该保留房间里的哪些部分？"], [4.715, 8.144, "Thirty-two views give it over six thousand visual tokens.", "32 个视角会产生六千多个视觉 token。"], [10.48, 13.481, "How many empty Coke bottles are behind the black desk chair?", "黑色办公椅后面有几个空可乐瓶？"], [13.801, 21.165, "With just 157 tokens, DTC predicts two. Q3DPress answers one, matching the reference.", "只保留 157 个视觉 token 时，DTC 答两个。Q3DPress 答一个，与参考答案一致。"], [22.48, 27.419, "Now ask about the couch in the corner. The room and token budget stay exactly the same.", "现在问房间角落的沙发。房间和 token 预算都不变。"], [27.739, 32.164, "DTC says brown. Q3DPress says black. The reference is black.", "DTC 答棕色。Q3DPress 答黑色，参考答案也是黑色。"], [33.48, 38.72, "Both clocks start after visual encoding. Q3DPress delivers the first token while the dense model is still working.", "两边都从视觉编码结束后开始计时。Q3DPress 先生成首个 token，此时 Dense 仍在计算。"], [39.04, 43.166, "At this budget, the language-model side is 4.86× faster to the first token.", "在 2.5% 视觉预算下，Q3DPress 的语言模型侧首 token 加速达到 4.86 倍。"], [44.48, 50.726, "How does the question change the selection? Observations that fall in the same ten-centimeter voxel form a group.", "问题如何改变选择？落在同一个 10 厘米体素中的观测组成一组。"], [51.046, 57.163, "A closed-form score estimates how removing that group would change attention at this layer, from a single forward pass.", "通过一次前向传播，闭式分数估计移除该组会如何改变当前层的注意力输出。"], [58.48, 63.773, "At a ten percent budget, the first stage can select up to 1,568 groups.", "采用 10% 预算时，第一阶段最多选择 1,568 个组。"], [64.093, 70.148, "Complementary views are fused into one token per group. Its position comes from an observed anchor.", "每个组的互补视角融合成一个 token，位置取自真实观测中的锚点。"], [71.48, 77.686, "Nearby groups with similar features can repeat the same evidence. A more necessary group can suppress a weaker one.", "邻近且特征相似的组可能重复表达同一证据。必要性更高的组可以抑制较弱的组。"], [78.006, 82.156, "Suppression fades with distance, helping keep similar chairs at different locations.", "抑制随距离减弱，使不同位置的相似椅子得以区分。"], [83.48, 88.803, "On V L M three R, we timed compression at five percent retention on one A one hundred GPU.", "在 VLM-3R 上，我们用单张 A100 测量保留 5% 视觉 token 的压缩开销。"], [89.123, 94.176, "Compression takes about twenty-two milliseconds per query. Group selection accounts for seventy-seven percent.", "每次查询的压缩耗时约 22 毫秒，其中组选择占约 77%。"], [95.47999999999999, 100.695, "At ten percent, 627 visual tokens remain. Structural tokens stay intact.", "在 10% 预算下保留 627 个视觉 token，448 个结构 token 全部保留。"], [101.015, 107.174, "Across the two backbones, average per-metric retention is 95.4 and 89.5 percent.", "逐指标平均保留率在 Video-3D-LLM 上为 95.4%，在 VLM-3R 上为 89.5%。"], [108.47999999999999, 114.751, "After visual encoding, first-token latency drops from about 681 to 158 milliseconds.", "视觉编码之后，首个 token 延迟从约 681 毫秒降至约 158 毫秒。"], [115.071, 118.738, "That is a 4.32× speedup on the language-model side.", "这对应语言模型侧 4.32 倍的加速。"]]</script>
+
+    <div class="stats">
+      <a href="#method"><strong>6,272 <i>→</i> 627</strong><span>Visual tokens kept at 10%</span></a>
+      <a href="#results"><strong>4.32×</strong><span>LM time-to-first-token speedup</span></a>
+      <a href="#results"><strong>95.4%</strong><span>Performance retained on Video-3D-LLM</span></a>
+      <a href="#scenes"><strong>28</strong><span>Interactive scene comparisons</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ABSTRACT ============ -->
+<section class="section soft" id="abstract" aria-labelledby="abstract-title">
+  <div class="wrap abstract-grid">
+    <div class="abstract-body">
+      <p class="eyebrow">Overview</p>
+      <h2 id="abstract-title">Abstract</h2>
+      <p>Multi-view 3D vision-language models (3D-VLMs) typically represent scenes with long visual token sequences, leading to substantial inference overhead. Existing 3D-aware compression methods mainly rely on geometry and visual similarity, but often overlook query relevance across views and conflate semantically similar yet spatially distinct evidence.</p>
+      <p>To address these limitations, we propose <strong>Q3DPress</strong>, a two stage framework that shifts the compression unit from individual visual tokens to <em>query-aware physical evidence</em>. In Stage I, Query-Aware Group Selection (QGS) organizes spatially aligned observations into physical-evidence groups and estimates their query-conditioned necessity using a closed-form group-removal score, while Anchored Group Fusion (AGF) consolidates complementary observations within each selected group into an anchored evidence token. In Stage II, Spatial-Aware Redundancy Pruning (SRP) removes inter-group redundancy by jointly considering semantic similarity, query-aware necessity, and 3D distance, thereby preserving spatially distinct instances.</p>
+      <p>Extensive experiments on two representative 3D-VLMs demonstrate consistent effectiveness under aggressive compression. At 10% token retention, Q3DPress preserves 95.4% and 89.5% of the original performance on Video-3D-LLM and VLM-3R, respectively, outperforming the strongest competing compressors by 5.7 and 2.9 percentage points.</p>
+      <!-- Once arXiv is live, restore: <div class="paper-reading-links"><a class="text-link" href="https://arxiv.org/abs/XXXX.XXXXX" target="_blank" rel="noopener noreferrer">Read the full paper on arXiv <span aria-hidden="true">↗</span></a></div> -->
+    </div>
+
+    <aside class="card glance" aria-labelledby="performance-title">
+      <div class="card-top"><h3 id="performance-title">At 10% retention</h3><span class="chip">32 frames</span></div>
+      <div class="glance-speed">
+        <strong>4.32<span>×</span></strong>
+        <p><b>LM-side TTFT speedup</b><span>Video-3D-LLM</span></p>
+      </div>
+      <p class="mini-label">Time to first token <small>after visual encoding</small></p>
+      <dl class="ttft">
+        <div><dt>Uncompressed</dt><dd><span class="track" aria-hidden="true"><i style="--w:100%"></i></span><b>680.8 ms</b></dd></div>
+        <div class="ours"><dt>Q3DPress</dt><dd><span class="track" aria-hidden="true"><i style="--w:23.1%"></i></span><b>157.5 ms</b></dd></div>
+      </dl>
+      <p class="mini-label">Mean per-metric performance retained</p>
+      <dl class="retain">
+        <div><dt>Video-3D-LLM</dt><dd>95.4<span>%</span></dd></div>
+        <div><dt>VLM-3R</dt><dd>89.5<span>%</span></dd></div>
+      </dl>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ EVIDENCE ============ -->
+<section class="section" id="evidence" aria-labelledby="evidence-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Query-aware selection</p>
+      <h2 id="evidence-title">One room, two questions</h2>
+      <p>Two ScanQA questions ask about bottle count and couch color. The room, 32 input frames and 157-token budget stay fixed.</p>
+    </div>
+
+    <div class="card querybox">
+      <div class="querybar">
+        <div class="segmented" role="group" aria-label="Choose a question">
+          <button type="button" data-query="bottles" aria-pressed="true">Bottle count</button>
+          <button type="button" data-query="couch" aria-pressed="false">Couch color</button>
+        </div>
+        <span class="meta">ScanQA · scene0025_00 · 157 / 6,272 tokens</span>
+      </div>
+      <h3 class="question" aria-live="polite"><span class="q-badge" aria-hidden="true">Q</span><span id="question">How many empty bottles of coke are behind the black desk chair?</span></h3>
+      <div class="panels three">
+        <figure class="panel" data-role="ref">
+          <button type="button" class="zoomable" data-enlarge="scene" data-title="Reference scene" aria-label="Enlarge Reference scene"><img loading="lazy" src="query-demo/assets/scene-full.webp" alt="Reference reconstruction of the room" width="820" height="820"></button>
+          <figcaption><b>Reference scene</b><span id="query-ref">Answer · 1 empty coke bottle</span></figcaption>
+        </figure>
+        <figure class="panel" data-role="dtc">
+          <button type="button" class="zoomable" data-enlarge="scene" data-title="DTC retained evidence" aria-label="Enlarge DTC retained evidence"><img loading="lazy" src="query-demo/assets/scene-dtc.webp" alt="Evidence retained by DTC in this room" width="820" height="820"></button>
+          <figcaption><b>DTC</b><span id="query-dtc">Prediction · 2</span></figcaption>
+        </figure>
+        <figure class="panel" data-role="ours">
+          <button type="button" class="zoomable" data-enlarge="scene" data-title="Q3DPress retained evidence" aria-label="Enlarge Q3DPress retained evidence"><img id="query-image" loading="lazy" src="query-demo/assets/fig1a-bottles.webp" alt="Q3DPress anchors for the bottle-count question" width="820" height="820"></button>
+          <figcaption><b>Q3DPress</b><span id="query-ours">Prediction · 1</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MOTIVATION ============ -->
+<section class="section soft" id="motivation" aria-labelledby="overview-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Motivation</p>
+      <h2 id="overview-title">Why the question matters</h2>
+      <p>A color question can hinge on a few views of one surface. Counting can depend on keeping similar objects at different locations.</p>
+    </div>
+    <div class="grid two">
+      <article class="card case">
+        <p class="case-kicker">Case 1</p>
+        <h3>Recognize an object across views</h3>
+        <p class="case-q"><span class="q-badge" aria-hidden="true">Q</span>What is on the wall of the kitchen?</p>
+        <figure>
+          <button class="zoomable" type="button" data-enlarge="assets/example-tv.png" data-title="Kitchen wall" aria-label="Enlarge the kitchen wall comparison"><img src="assets/example-tv.png" loading="lazy" alt="Three kitchen-wall views. The Q3DPress panel outlines the television in blue." width="712" height="237"></button>
+          <figcaption class="triple"><span>Reference</span><span>DTC</span><span>Q3DPress</span></figcaption>
+        </figure>
+        <p class="case-reading">The reference answer is <b>TV</b>. DTC predicts “windows”. The Q3DPress view retains evidence on the television, and its prediction is “TV”.</p>
+      </article>
+      <article class="card case">
+        <p class="case-kicker">Case 2</p>
+        <h3>Distinguish chairs by location</h3>
+        <p class="case-q"><span class="q-badge" aria-hidden="true">Q</span>Where is the brown chair in relation to the table?</p>
+        <figure>
+          <button class="zoomable" type="button" data-enlarge="assets/example-chair.png" data-title="Chairs at the table" aria-label="Enlarge the chair location comparison"><img src="assets/example-chair.png" loading="lazy" alt="Three views of a table and chairs. The Q3DPress panel marks two separate chairs." width="712" height="235"></button>
+          <figcaption class="triple"><span>Reference</span><span>DTC</span><span>Q3DPress</span></figcaption>
+        </figure>
+        <p class="case-reading">DTC answers “head of table”. Q3DPress preserves the two spatially distinct objects and answers <b>“end of table”</b>, matching the reference.</p>
+      </article>
+    </div>
+    <div class="center-row">
+      <button class="btn btn-outline" type="button" data-enlarge="assets/fig1.webp" data-title="Query selection, fusion and spatial pruning" aria-label="Open the complete published comparison">See the complete paper comparison <span aria-hidden="true">↗</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ METHOD ============ -->
+<section class="section" id="method" aria-labelledby="method-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Method</p>
+      <h2 id="method-title">Compress across views</h2>
+      <p>Stage I builds a compact set of evidence for the question. Stage II prunes redundancy between groups while accounting for their 3D separation.</p>
+    </div>
+
+    <ol class="flow" aria-label="Video-3D-LLM at ten percent retention">
+      <li><small>32 input frames</small><strong>6,272</strong><span>visual tokens</span></li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li><small>Stage I · select &amp; fuse</small><strong>1,568</strong><span>candidate limit</span></li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li class="final"><small>Stage II · prune</small><strong>627</strong><span>retained tokens</span></li>
+    </ol>
+
+    <figure class="card figure-card">
+      <button class="zoomable" type="button" data-enlarge="assets/fig2.webp" aria-label="Enlarge the Q3DPress architecture">
+        <img src="assets/fig2.webp" width="2400" height="1311" loading="lazy" alt="A text-conditioned group-removal score selects 3D groups. Anchored fusion combines their views, and spatial pruning removes nearby redundant groups.">
+      </button>
+      <figcaption>The example uses a 10% visual budget. Text and all 448 structural tokens are retained. Compression follows the third decoder block (layer index 2).</figcaption>
+    </figure>
+
+    <div class="grid three stages">
+      <article class="card stage">
+        <div class="stage-top"><span class="stage-num">01</span><span class="chip">Stage I · QGS</span></div>
+        <h3>Select groups</h3>
+        <p>Collect observations in 10 cm voxels. Select up to 1,568 occupied groups at this budget. Estimate how removing each group would change this decoder layer’s attention output for the question, using a closed-form score.</p>
+        <button class="text-link" type="button" data-enlarge="assets/method-qgs.png" data-title="Select groups" aria-label="Enlarge select groups in the architecture diagram">Diagram detail <span aria-hidden="true">↗</span></button>
+      </article>
+      <article class="card stage">
+        <div class="stage-top"><span class="stage-num">02</span><span class="chip">Stage I · AGF</span></div>
+        <h3>Fuse observations</h3>
+        <p>Choose one observed token as the anchor. Fuse complementary features from the same physical group while keeping the anchor’s token position.</p>
+        <button class="text-link" type="button" data-enlarge="assets/method-agf.png" data-title="Fuse observations" aria-label="Enlarge fuse observations in the architecture diagram">Diagram detail <span aria-hidden="true">↗</span></button>
+      </article>
+      <article class="card stage">
+        <div class="stage-top"><span class="stage-num">03</span><span class="chip">Stage II · SRP</span></div>
+        <h3>Prune redundancy</h3>
+        <p>A stronger group suppresses a weaker one only to the extent that their features are similar and their anchors are nearby. Distant look-alikes can survive.</p>
+        <button class="text-link" type="button" data-enlarge="assets/method-srp.png" data-title="Prune redundancy" aria-label="Enlarge prune redundancy in the architecture diagram">Diagram detail <span aria-hidden="true">↗</span></button>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section class="section soft" id="results" aria-labelledby="results-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Results</p>
+      <h2 id="results-title">Two backbones, three budgets</h2>
+      <p>At 10% retention, Q3DPress leads the strongest competing compressor by 5.7 percentage points on Video-3D-LLM and 2.9 on VLM-3R. All comparisons use 32 frames.</p>
+    </div>
+
+    <div class="grid two">
+      <article class="card summary">
+        <h3>Performance retained</h3>
+        <p class="unit">Relative to each uncompressed backbone · higher is better</p>
+        <table class="mini-table">
+          <thead><tr><th scope="col">Tokens kept</th><th scope="col">Video-3D-LLM</th><th scope="col">VLM-3R</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">10%</th><td><span class="cell-bar" style="--w:95.4%"></span>95.4%</td><td><span class="cell-bar" style="--w:89.5%"></span>89.5%</td></tr>
+            <tr><th scope="row">5%</th><td><span class="cell-bar" style="--w:92.6%"></span>92.6%</td><td><span class="cell-bar" style="--w:84.9%"></span>84.9%</td></tr>
+            <tr><th scope="row">2.5%</th><td><span class="cell-bar" style="--w:87.9%"></span>87.9%</td><td><span class="cell-bar" style="--w:80.2%"></span>80.2%</td></tr>
+          </tbody>
+        </table>
+      </article>
+      <article class="card summary">
+        <h3>Time to first token</h3>
+        <p class="unit">Video-3D-LLM · 627 visual tokens (10%) · lower is faster</p>
+        <div class="bars">
+          <div class="barrow ours"><span>Q3DPress</span><div><i style="--w:63%"></i></div><b>157.5 ms</b></div>
+          <div class="barrow"><span>DTC</span><div><i style="--w:74.44%"></i></div><b>186.1 ms</b></div>
+          <div class="barrow"><span>3DZip</span><div><i style="--w:94.6%"></i></div><b>236.5 ms</b></div>
+        </div>
+        <p class="note">Language-model time to first token on one A800 (80 GB), FP16, batch size 1. Timing uses cached visual features and coordinates and includes online compression and decoding through the first output token.</p>
+      </article>
+    </div>
+
+    <div class="grid two callouts">
+      <article class="callout"><h3>Captioning at 10%</h3><p>On Scan2Cap, Q3DPress scores <b>72.02 CIDEr</b> on Video-3D-LLM. The next highest compressor, DTC, scores 60.38 at the same budget.</p></article>
+      <article class="callout"><h3>Where the lead narrows</h3><p>At 2.5% on VLM-3R, Q3DPress retains <b>80.2%</b> on average. DTC leads on VSI-Bench numerical answers, 51.56 to 50.57.</p></article>
+    </div>
+
+    <div class="grid two callouts">
+      <article class="callout"><h3>Where compression time goes</h3><p>On VLM-3R at 5% retention, compression takes <b>21.56 ms per query</b> on one A100. QGS accounts for 16.62 ms, about 77% of that time. This measures compression with cached visual inputs.</p></article>
+      <article class="callout"><h3>Across questions in a fixed room</h3><p>Across 71 ScanQA scenes at 5% retention, Q3DPress shares <b>85.52%</b> of final anchor patches between different questions, averaged across scenes. The same-question controls share 100%.</p></article>
+    </div>
+
+    <div class="card benchmark-comparisons" id="benchmarks">
+      <div class="bench-head">
+        <div>
+          <h3>Matched-budget comparisons</h3>
+          <p class="note">Average score covers nine metrics on Video-3D-LLM and six on VLM-3R. Retained performance averages the per-metric percentages relative to the uncompressed backbone. <b>Bold</b> marks the best compressed value at each budget, <u>underline</u> the runner-up.</p>
+        </div>
+        <div class="budget-toolbar">
+          <div class="segmented" role="group" aria-label="Show results by token budget">
+            <button type="button" data-budget="all" aria-pressed="true">All budgets</button><button type="button" data-budget="10%" aria-pressed="false">10%</button><button type="button" data-budget="5%" aria-pressed="false">5%</button><button type="button" data-budget="2.5%" aria-pressed="false">2.5%</button>
+          </div>
+          <span id="budget-summary" aria-live="polite">All budgets · both backbones</span>
+        </div>
+      </div>
+<div class="benchmark-table"><div class="metric-heading"><h3>Video-3D-LLM</h3><label>Compare columns <select aria-label="Video-3D-LLM metric group"></select></label></div>
+<div class="benchmark-scroll" tabindex="0" role="region" aria-label="Video-3D-LLM benchmark results"><table aria-label="Video-3D-LLM results by token budget">
+<colgroup span="1"></colgroup><colgroup span="1"></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup><colgroup span="1"></colgroup><colgroup span="2"></colgroup>
+<thead><tr><th rowspan="2" scope="col">Method</th><th rowspan="2" scope="col">3D-aware</th>
+<th scope="colgroup" colspan="2">ScanRefer</th>
+<th scope="colgroup" colspan="2">Multi3DRefer</th>
+<th scope="colgroup" colspan="2">Scan2Cap</th>
+<th scope="colgroup" colspan="2">ScanQA</th>
+<th scope="colgroup" colspan="1">SQA3D</th>
+<th scope="colgroup" colspan="2">Average</th>
+</tr><tr><th scope="col">All@0.25</th><th scope="col">All@0.5</th><th scope="col">All@0.25</th><th scope="col">All@0.5</th><th scope="col">BLEU-4</th><th scope="col">CIDEr</th><th scope="col">CIDEr</th><th scope="col">EM</th><th scope="col">All</th><th scope="col">Score</th><th scope="col">Retained %</th></tr></thead>
+<tbody><tr class="budget"><th scope="rowgroup" colspan="13">32 frames · 6,272 tokens · Uncompressed</th></tr>
+<tr><th scope="row">Video-3D-LLM <small>(CVPR25)</small></th><td>N/A</td><td>58.21</td><td>51.79</td><td>57.41</td><td>52.13</td><td>41.40</td><td>84.29</td><td>102.04</td><td>30.14</td><td>58.45</td><td>59.5</td><td>100</td></tr>
+</tbody><tbody><tr class="budget"><th scope="rowgroup" colspan="13">32 frames · 627 tokens · 10% retained</th></tr>
+<tr><th scope="row">FastV <small>(ECCV24)</small></th><td>No</td><td><u>55.98</u></td><td><u>49.59</u></td><td>50.62</td><td>46.16</td><td>35.12</td><td>55.09</td><td>87.86</td><td>25.75</td><td>54.45</td><td>51.2</td><td>87.1</td></tr>
+<tr><th scope="row">VisPruner <small>(ICCV25)</small></th><td>No</td><td>55.68</td><td>49.43</td><td>52.65</td><td>47.85</td><td>35.40</td><td>58.28</td><td><u>91.80</u></td><td><u>27.44</u></td><td><u>55.58</u></td><td>52.7</td><td>89.5</td></tr>
+<tr><th scope="row">VisionZip <small>(CVPR25)</small></th><td>No</td><td>55.56</td><td>49.33</td><td><u>52.71</u></td><td><u>48.07</u></td><td><u>36.09</u></td><td>60.11</td><td>91.46</td><td>26.99</td><td>55.50</td><td><u>52.9</u></td><td><u>89.7</u></td></tr>
+<tr><th scope="row">DTC <small>(CVPR25)</small></th><td>Yes</td><td>55.15</td><td>48.96</td><td>49.71</td><td>45.43</td><td>35.91</td><td><u>60.38</u></td><td>90.55</td><td>26.67</td><td>54.50</td><td>51.9</td><td>88.0</td></tr>
+<tr><th scope="row">3DZip <small>(ECCV26)</small></th><td>Yes</td><td>54.88</td><td>48.78</td><td>51.90</td><td>47.23</td><td>32.41</td><td>45.16</td><td>87.43</td><td>26.03</td><td>54.05</td><td>49.8</td><td>85.1</td></tr>
+<tr class="q3d-result"><th scope="row">Q3DPress</th><td>Yes</td><td><strong>57.00</strong></td><td><strong>50.68</strong></td><td><strong>55.58</strong></td><td><strong>50.53</strong></td><td><strong>39.05</strong></td><td><strong>72.02</strong></td><td><strong>97.78</strong></td><td><strong>28.88</strong></td><td><strong>56.95</strong></td><td><strong>56.5</strong></td><td><strong>95.4</strong></td></tr>
+</tbody><tbody><tr class="budget"><th scope="rowgroup" colspan="13">32 frames · 314 tokens · 5% retained</th></tr>
+<tr><th scope="row">FastV <small>(ECCV24)</small></th><td>No</td><td><u>55.43</u></td><td><u>49.21</u></td><td>46.59</td><td>42.47</td><td>33.53</td><td>43.71</td><td>79.60</td><td>23.12</td><td>52.23</td><td>47.3</td><td>81.1</td></tr>
+<tr><th scope="row">VisPruner <small>(ICCV25)</small></th><td>No</td><td>54.99</td><td>48.90</td><td>47.85</td><td>43.62</td><td>33.37</td><td><u>50.71</u></td><td>85.33</td><td>25.26</td><td>52.86</td><td><u>49.2</u></td><td><u>83.8</u></td></tr>
+<tr><th scope="row">VisionZip <small>(CVPR25)</small></th><td>No</td><td>54.89</td><td>48.72</td><td>44.92</td><td>41.01</td><td>33.66</td><td>48.87</td><td>83.17</td><td>24.32</td><td>52.74</td><td>48.0</td><td>81.9</td></tr>
+<tr><th scope="row">DTC <small>(CVPR25)</small></th><td>Yes</td><td>54.22</td><td>48.10</td><td>43.98</td><td>40.13</td><td><u>33.76</u></td><td>48.78</td><td>85.20</td><td>25.39</td><td><u>53.20</u></td><td>48.1</td><td>82.0</td></tr>
+<tr><th scope="row">3DZip <small>(ECCV26)</small></th><td>Yes</td><td>54.55</td><td>48.35</td><td><u>49.17</u></td><td><u>44.71</u></td><td>31.30</td><td>38.66</td><td><u>85.82</u></td><td><u>25.58</u></td><td>53.05</td><td>47.9</td><td>82.2</td></tr>
+<tr class="q3d-result"><th scope="row">Q3DPress</th><td>Yes</td><td><strong>56.45</strong></td><td><strong>50.06</strong></td><td><strong>53.62</strong></td><td><strong>48.79</strong></td><td><strong>37.35</strong></td><td><strong>65.41</strong></td><td><strong>96.31</strong></td><td><strong>28.34</strong></td><td><strong>56.18</strong></td><td><strong>54.7</strong></td><td><strong>92.6</strong></td></tr>
+</tbody><tbody><tr class="budget"><th scope="rowgroup" colspan="13">32 frames · 157 tokens · 2.5% retained</th></tr>
+<tr><th scope="row">FastV <small>(ECCV24)</small></th><td>No</td><td><u>54.89</u></td><td><u>48.85</u></td><td>41.30</td><td>37.98</td><td>32.25</td><td>36.52</td><td>75.13</td><td>21.50</td><td>49.93</td><td>44.3</td><td>76.1</td></tr>
+<tr><th scope="row">VisPruner <small>(ICCV25)</small></th><td>No</td><td>54.19</td><td>47.94</td><td>38.17</td><td>35.06</td><td><u>32.41</u></td><td><u>44.38</u></td><td>80.16</td><td>23.23</td><td>50.81</td><td>45.2</td><td>77.0</td></tr>
+<tr><th scope="row">VisionZip <small>(CVPR25)</small></th><td>No</td><td>54.07</td><td>47.80</td><td>37.12</td><td>33.95</td><td>32.04</td><td>42.09</td><td>76.67</td><td>21.88</td><td>51.35</td><td>44.1</td><td>75.3</td></tr>
+<tr><th scope="row">DTC <small>(CVPR25)</small></th><td>Yes</td><td>53.89</td><td>47.73</td><td>37.78</td><td>34.76</td><td>32.18</td><td>41.27</td><td>80.13</td><td>23.53</td><td>50.58</td><td>44.6</td><td>76.3</td></tr>
+<tr><th scope="row">3DZip <small>(ECCV26)</small></th><td>Yes</td><td>54.22</td><td>47.98</td><td><u>44.58</u></td><td><u>40.91</u></td><td>31.31</td><td>36.20</td><td><u>83.22</u></td><td><u>24.43</u></td><td><u>52.37</u></td><td><u>46.1</u></td><td><u>79.2</u></td></tr>
+<tr class="q3d-result"><th scope="row">Q3DPress</th><td>Yes</td><td><strong>55.69</strong></td><td><strong>49.48</strong></td><td><strong>50.24</strong></td><td><strong>45.89</strong></td><td><strong>35.43</strong></td><td><strong>56.93</strong></td><td><strong>91.46</strong></td><td><strong>26.63</strong></td><td><strong>54.45</strong></td><td><strong>51.8</strong></td><td><strong>87.9</strong></td></tr>
+</tbody></table></div></div>
+<div class="benchmark-table"><div class="metric-heading"><h3>VLM-3R</h3><label>Compare columns <select aria-label="VLM-3R metric group"></select></label></div>
+<div class="benchmark-scroll" tabindex="0" role="region" aria-label="VLM-3R benchmark results"><table aria-label="VLM-3R results by token budget">
+<colgroup span="1"></colgroup><colgroup span="1"></colgroup><colgroup span="2"></colgroup><colgroup span="2"></colgroup><colgroup span="1"></colgroup><colgroup span="1"></colgroup><colgroup span="2"></colgroup>
+<thead><tr><th rowspan="2" scope="col">Method</th><th rowspan="2" scope="col">3D-aware</th>
+<th scope="colgroup" colspan="2">VSI</th>
+<th scope="colgroup" colspan="2">ScanQA</th>
+<th scope="colgroup" colspan="1">SQA3D</th>
+<th scope="colgroup" colspan="1">OpenEQA</th>
+<th scope="colgroup" colspan="2">Average</th>
+</tr><tr><th scope="col">NA</th><th scope="col">MCA</th><th scope="col">CIDEr</th><th scope="col">EM</th><th scope="col">All</th><th scope="col">Acc.</th><th scope="col">Score</th><th scope="col">Retained %</th></tr></thead>
+<tbody><tr class="budget"><th scope="rowgroup" colspan="10">32 frames · 6,272 tokens · Uncompressed</th></tr>
+<tr><th scope="row">VLM-3R <small>(CVPR26)</small></th><td>N/A</td><td>64.06</td><td>57.88</td><td>86.01</td><td>27.72</td><td>48.14</td><td>53.94</td><td>56.3</td><td>100</td></tr>
+</tbody><tbody><tr class="budget"><th scope="rowgroup" colspan="10">32 frames · 627 tokens · 10% retained</th></tr>
+<tr><th scope="row">FastV <small>(ECCV24)</small></th><td>No</td><td>52.00</td><td>40.06</td><td><u>77.87</u></td><td><u>25.41</u></td><td>45.35</td><td>45.14</td><td>47.6</td><td>85.1</td></tr>
+<tr><th scope="row">VisPruner <small>(ICCV25)</small></th><td>No</td><td>51.18</td><td>46.71</td><td>73.08</td><td>23.72</td><td><u>45.58</u></td><td><strong>48.04</strong></td><td>48.1</td><td>85.8</td></tr>
+<tr><th scope="row">VisionZip <small>(CVPR25)</small></th><td>No</td><td>49.84</td><td>44.67</td><td>70.22</td><td>22.70</td><td>43.56</td><td>43.35</td><td>45.7</td><td>81.6</td></tr>
+<tr><th scope="row">DTC <small>(CVPR25)</small></th><td>Yes</td><td><u>54.78</u></td><td><u>48.00</u></td><td>73.63</td><td>24.02</td><td><u>45.58</u></td><td>45.57</td><td><u>48.6</u></td><td><u>86.6</u></td></tr>
+<tr><th scope="row">3DZip <small>(ECCV26)</small></th><td>Yes</td><td>47.30</td><td>39.79</td><td>71.42</td><td>23.38</td><td>43.11</td><td>44.15</td><td>44.9</td><td>80.2</td></tr>
+<tr class="q3d-result"><th scope="row">Q3DPress</th><td>Yes</td><td><strong>57.38</strong></td><td><strong>48.07</strong></td><td><strong>78.18</strong></td><td><strong>25.52</strong></td><td><strong>45.75</strong></td><td><u>46.59</u></td><td><strong>50.2</strong></td><td><strong>89.5</strong></td></tr>
+</tbody><tbody><tr class="budget"><th scope="rowgroup" colspan="10">32 frames · 314 tokens · 5% retained</th></tr>
+<tr><th scope="row">FastV <small>(ECCV24)</small></th><td>No</td><td>48.48</td><td>42.00</td><td><strong>74.76</strong></td><td><strong>24.24</strong></td><td>43.88</td><td>40.59</td><td>45.7</td><td>81.5</td></tr>
+<tr><th scope="row">VisPruner <small>(ICCV25)</small></th><td>No</td><td>47.51</td><td>42.41</td><td>66.35</td><td>21.54</td><td><u>44.08</u></td><td><u>44.16</u></td><td>44.3</td><td>79.3</td></tr>
+<tr><th scope="row">VisionZip <small>(CVPR25)</small></th><td>No</td><td>48.06</td><td>42.99</td><td>65.99</td><td>21.20</td><td>42.54</td><td>38.08</td><td>43.1</td><td>76.9</td></tr>
+<tr><th scope="row">DTC <small>(CVPR25)</small></th><td>Yes</td><td><u>52.48</u></td><td><u>44.25</u></td><td>70.18</td><td>22.84</td><td>43.36</td><td>42.77</td><td><u>46.0</u></td><td><u>82.0</u></td></tr>
+<tr><th scope="row">3DZip <small>(ECCV26)</small></th><td>Yes</td><td>47.23</td><td>39.96</td><td>70.37</td><td>22.89</td><td>42.88</td><td>42.54</td><td>44.3</td><td>79.2</td></tr>
+<tr class="q3d-result"><th scope="row">Q3DPress</th><td>Yes</td><td><strong>53.78</strong></td><td><strong>45.80</strong></td><td><u>73.20</u></td><td><u>23.70</u></td><td><strong>44.39</strong></td><td><strong>45.13</strong></td><td><strong>47.7</strong></td><td><strong>84.9</strong></td></tr>
+</tbody><tbody><tr class="budget"><th scope="rowgroup" colspan="10">32 frames · 157 tokens · 2.5% retained</th></tr>
+<tr><th scope="row">FastV <small>(ECCV24)</small></th><td>No</td><td>47.44</td><td>40.34</td><td><u>70.32</u></td><td>22.27</td><td><strong>43.25</strong></td><td>37.06</td><td>43.4</td><td>77.4</td></tr>
+<tr><th scope="row">VisPruner <small>(ICCV25)</small></th><td>No</td><td>47.55</td><td>39.02</td><td>64.77</td><td>20.56</td><td>42.85</td><td>39.73</td><td>42.4</td><td>75.6</td></tr>
+<tr><th scope="row">VisionZip <small>(CVPR25)</small></th><td>No</td><td>47.54</td><td>38.99</td><td>59.86</td><td>18.76</td><td>40.01</td><td>35.09</td><td>40.0</td><td>71.2</td></tr>
+<tr><th scope="row">DTC <small>(CVPR25)</small></th><td>Yes</td><td><strong>51.56</strong></td><td><u>40.67</u></td><td>67.77</td><td>21.69</td><td>42.34</td><td>40.43</td><td><u>44.1</u></td><td><u>78.5</u></td></tr>
+<tr><th scope="row">3DZip <small>(ECCV26)</small></th><td>Yes</td><td>47.35</td><td>39.18</td><td>68.79</td><td><u>22.33</u></td><td>41.57</td><td><u>40.88</u></td><td>43.3</td><td>77.4</td></tr>
+<tr class="q3d-result"><th scope="row">Q3DPress</th><td>Yes</td><td><u>50.57</u></td><td><strong>41.23</strong></td><td><strong>70.95</strong></td><td><strong>22.74</strong></td><td><u>42.97</u></td><td><strong>41.70</strong></td><td><strong>45.0</strong></td><td><strong>80.2</strong></td></tr>
+</tbody></table></div></div>
+    </div>
+
+    <div class="card research-plots">
+      <div class="plot-head">
+        <h3>Efficiency and sensitivity</h3>
+        <div class="segmented plot-tabs" role="group" aria-label="Choose a research plot">
+          <button type="button" data-plot="methods" aria-pressed="true" data-caption="With 627 tokens, Q3DPress has the shortest LM-side latency among the three plotted compressors: 157.5 ms.">Methods</button><button type="button" data-plot="budget" aria-pressed="false" data-caption="The LM-side time to first token falls from 680.8 ms at full length to 140.2 ms at 2.5% retention.">Budget</button><button type="button" data-plot="layer" aria-pressed="false" data-caption="Earlier compression shortens prefill but removes visual evidence sooner. The method compresses after the third decoder block.">Layer</button><button type="button" data-plot="scale" aria-pressed="false" data-caption="A 0.4 m spatial scale gives the highest average score among the settings in this sweep.">Spatial scale</button>
+        </div>
+      </div>
+      <div class="plot-body">
+        <figure class="plot-focus">
+          <button class="zoomable" type="button" data-enlarge="assets/plot-methods.png" id="plot-zoom" aria-label="Enlarge selected research plot" data-title="Method comparison"><img id="selected-plot" src="assets/plot-methods.png" alt="Method comparison at a matched visual budget" loading="lazy" width="600" height="406"></button>
+        </figure>
+        <div class="plot-text">
+          <p class="plot-caption" id="plot-caption" aria-live="polite">With 627 tokens, Q3DPress has the shortest LM-side latency among the three plotted compressors: 157.5 ms.</p>
+          <p class="note">The layer sweep balances shorter prefill against task performance. The selected configuration compresses after decoder block three and uses a 0.4 m spatial scale to weaken suppression between distant groups.</p>
+          <button class="btn btn-outline small" type="button" data-enlarge="assets/fig3.webp" data-title="Efficiency and sensitivity" aria-label="Enlarge the efficiency and sensitivity plots">View all four plots <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SCENES ============ -->
+<section class="section" id="scenes" aria-labelledby="scenes-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Qualitative results</p>
+      <h2 id="scenes-title">Explore additional scenes</h2>
+      <p>Choose a question, then rotate the reference, DTC and Q3DPress independently or link their angles. Each method keeps 157 visual tokens (2.5%) in all eight views.</p>
+    </div>
+    <noscript><p class="note">The interactive camera controls require JavaScript.</p></noscript>
+
+    <div class="card scene-browser" id="scene-explorer" tabindex="-1">
+      <div class="scene-picker">
+        <div class="scene-picker-top">
+          <div class="segmented" role="group" aria-label="Dataset">
+            <button type="button" data-dataset="ScanQA" aria-pressed="true">ScanQA</button><button type="button" data-dataset="SQA3D" aria-pressed="false">SQA3D</button>
+          </div>
+          <div class="scene-shelf-tools"><span id="shelf-label">Choose a scene</span><div><button type="button" id="shelf-prev" aria-label="Previous scene choices">←</button><button type="button" id="shelf-next" aria-label="More scene choices">→</button></div></div>
+        </div>
+        <div class="scene-choices" id="scene-choices" role="group" aria-label="Scenes"></div>
+      </div>
+
+      <div id="render-pane">
+        <div class="scene-q-row">
+          <h3 class="question" id="scene-question" tabindex="-1" aria-live="polite"></h3>
+          <button id="compact-scene" type="button" aria-pressed="false" aria-controls="orbit-panels">Side by side</button>
+        </div>
+        <div class="panels three renderings" id="orbit-panels">
+          <figure class="panel" data-panel="full" data-role="ref">
+            <img id="g-full" draggable="false" width="760" height="760" alt="">
+            <figcaption>
+              <b>Reference scene</b><span id="g-answer"></span>
+              <div class="panel-angle"><label for="angle-full">Angle</label><input id="angle-full" aria-label="Reference scene view angle" type="range" min="0" max="315" step="45" value="0"><output for="angle-full"></output></div>
+            </figcaption>
+          </figure>
+          <figure class="panel" data-panel="dtc" data-role="dtc">
+            <img id="g-dtc" draggable="false" width="760" height="760" alt="">
+            <figcaption>
+              <b>DTC</b><span id="g-baseline"></span>
+              <div class="panel-angle"><label for="angle-dtc">Angle</label><input id="angle-dtc" aria-label="DTC view angle" type="range" min="0" max="315" step="45" value="0"><output for="angle-dtc"></output></div>
+            </figcaption>
+          </figure>
+          <figure class="panel" data-panel="ours" data-role="ours">
+            <img id="g-ours" draggable="false" width="760" height="760" alt="">
+            <figcaption>
+              <b>Q3DPress</b><span id="g-prediction"></span>
+              <div class="panel-angle"><label for="angle-ours">Angle</label><input id="angle-ours" aria-label="Q3DPress view angle" type="range" min="0" max="315" step="45" value="0"><output for="angle-ours"></output></div>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="viewcontrols">
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" id="link-angles"><span class="switch" aria-hidden="true"></span>Link view angles</label>
+            <label class="toggle"><input type="checkbox" id="support"><span class="switch" aria-hidden="true"></span>Show fusion sources</label>
+          </div>
+          <div class="view-links">
+            <span class="hint">Tip: drag a rendering sideways to orbit</span>
+            <a href="#scenes" id="scene-link">Link to this view</a>
+          </div>
+        </div>
+        <p class="note" id="g-caption"></p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap footinner">
+    <div>
+      <a class="brand" href="#top"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Q3DPress</a>
+      <p>From Tokens to Physical Evidence: Query-Aware Visual Compression for Efficient 3D-VLMs · AAAI 2027</p>
+    </div>
+  </div>
+</footer>
+
+<dialog id="zoom" aria-label="Enlarged paper figure">
+  <div class="dialogbar"><b id="zoom-title">Enlarged view</b><div><button id="zoom-size" type="button" aria-pressed="false">Actual size</button><button id="close-zoom" type="button">Close</button></div></div>
+  <div class="zoomviewport"><img id="zoom-image" alt=""></div>
+</dialog>
+</body>
+</html>
