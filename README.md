@@ -57,21 +57,6 @@ Multi-view 3D vision-language models (3D-VLMs) represent scenes with long visual
 
 ---
 
-## Repository Layout
-
-| Path | Description |
-| --- | --- |
-| `q3dpress/pruner.py` | Core Q3DPress pruner: QGS counterfactual scoring, AGF attention-weighted fusion with norm preservation, and vectorized Stage-II SRP. |
-| `q3dpress/scene_inputs.py` | Online Uniform32 RGB-D frame sampling, 3D world-coordinate construction, and 384×384 center-crop preprocessing. |
-| `backends/video3d/llava/model/llava_arch.py` | Aligns 3D world coordinates and `0.10 m` voxel IDs with visual patches while keeping structural separator tokens intact. |
-| `backends/video3d/llava/model/language_model/` | Integrates Q3DPress into the Qwen2 decoder (`llava_qwen.py`, `modeling_qwen2.py`) with projected-QKV reuse and source-exact KV caching. |
-| `backends/video3d/llava/model/multimodal_encoder/` | Memory-efficient SigLIP vision tower (`siglip_encoder.py`) for 384 px / 27×27 patch checkpoints. |
-| `scripts/prepare_backbone.py` | Exports the pinned upstream `Video-3D-LLM` Git revision and installs Q3DPress overrides into a clean runtime directory. |
-| `evaluate.py`, `score.py` | Per-question RGB-D inference runner and full-split native benchmark scorer. |
-| `licenses/Video-3D-LLM-LICENSE` | Upstream Apache-2.0 license notice for Video-3D-LLM components. |
-
----
-
 ## Getting Started
 
 ### 1. Environment Setup
